@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RingAI Chat</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #0f0f0f;
+            color: white;
+            display: flex;
+            height: 100vh;
+        }
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        .menu {
+            width: 22%;
+            background-color: #09090b;
+            padding: 10px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+        }
+        .menu h2 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+        }
+        .menu button {
+            margin-bottom: 10px;
+            padding: 12px;
+            background-color: #343541;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .menu button:hover {
+            background-color: #444;
+        }
+        .main {
+            width: 56%;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .header {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .chat-display {
+            flex: 1;
+            background-color: #161720;
+            padding: 10px;
+            overflow-y: auto;
+            font-size: 14px;
+            white-space: pre-wrap;
+            margin-bottom: 10px;
+        }
+        .input-area {
+            display: flex;
+            height: 28%;
+        }
+        .user-input {
+            flex: 0.78;
+            background-color: #161720;
+            color: white;
+            border: none;
+            padding: 10px;
+            font-size: 15px;
+            resize: none;
+        }
+        .send-btn {
+            flex: 0.22;
+            background-color: #0a7549;
+            color: black;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .chats {
+            width: 22%;
+            background-color: #09090b;
+            padding: 10px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+        }
+        .chats h2 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+        }
+        .chat-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .chat-item {
+            padding: 6px;
+            background-color: #343541;
+            color: white;
+            border: none;
+            width: 100%;
+            text-align: left;
+            margin-bottom: 6px;
+            cursor: pointer;
+        }
+        .chat-item:hover {
+            background-color: #444;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="menu">
+            <h2>Menu</h2>
+            <button onclick="newChat()">New Chat</button>
+            <button onclick="setMode('Talk like a real human and don\'t mention being an assistant.')">Human Mode 🧑</button>
+            <button onclick="setMode('You are a helpful AI assistant.')">Assistant Mode 🤖</button>
+            <button onclick="setMode('Only tell jokes about the user\'s topic.')">Joker Mode 😂</button>
+            <button onclick="setMode('Debate against the topic the user says.')">Debate Mode ⚖️</button>
+            <button onclick="setMode('Program anything the user says.')">Coder Mode 💻</button>
+            <button onclick="setMode('Act like a cringe person.')">Cringe Mode 😭🤞</button>
+            <button onclick="setMode('Act like a flirty femboy.')">Femboy Mode 💖</button>
+        </div>
+        <div class="main">
+            <div class="header">RingAI</div>
+            <div class="chat-display" id="chatDisplay"></div>
+            <div class="input-area">
+                <textarea class="user-input" id="userInput" placeholder="Type your message..."></textarea>
+                <button class="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+        <div class="chats">
+            <h2>Chats</h2>
+            <div class="chat-list" id="chatList"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = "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";
+        const URL = "https://openrouter.ai/api/v1/chat/completions";
+        const BOT_NAME = "RingAI";
+
+        let currentPrompt = "You are a helpful AI assistant.";
+        let messages = [{"role": "system", "content": currentPrompt}];
+        let chats = JSON.parse(localStorage.getItem('chats')) || [];
+        let currentChatId = null;
+
+        function loadChats() {
+            const chatList = document.getElementById('chatList');
+            chatList.innerHTML = '';
+            chats.forEach(chat => {
+                const button = document.createElement('button');
+                button.className = 'chat-item';
+                button.textContent = chat.name;
+                button.onclick = () => loadChat(chat.id);
+                chatList.appendChild(button);
+            });
+        }
+
+        function newChat() {
+            const now = new Date();
+            const name = `chat_${now.getHours()}-${now.getMinutes()}-${now.getSeconds()}`;
+            const id = Date.now().toString();
+            const chat = { id, name, messages: [{"role": "system", "content": currentPrompt}] };
+            chats.unshift(chat);
+            currentChatId = id;
+            saveChats();
+            loadChats();
+            refreshChat();
+        }
+
+        function loadChat(id) {
+            const chat = chats.find(c => c.id === id);
+            if (chat) {
+                currentChatId = id;
+                messages = chat.messages;
+                refreshChat();
+            }
+        }
+
+        function saveChats() {
+            localStorage.setItem('chats', JSON.stringify(chats));
+        }
+
+        function setMode(prompt) {
+            currentPrompt = prompt;
+            messages = [{"role": "system", "content": currentPrompt}];
+            if (currentChatId) {
+                const chat = chats.find(c => c.id === currentChatId);
+                if (chat) chat.messages = messages;
+                saveChats();
+            }
+            refreshChat();
+        }
+
+        function refreshChat() {
+            const display = document.getElementById('chatDisplay');
+            display.textContent = '';
+            messages.forEach(message => {
+                if (message.role === 'user') {
+                    display.textContent += `You: ${message.content}\n\n`;
+                } else if (message.role === 'assistant') {
+                    display.textContent += `${BOT_NAME}: ${message.content}\n\n`;
+                }
+            });
+            display.scrollTop = display.scrollHeight;
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if (!text) return;
+            messages.push({ role: 'user', content: text });
+            refreshChat();
+            input.value = '';
+            getBotReply();
+        }
+
+        async function getBotReply() {
+            try {
+                const response = await fetch(URL, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${API_KEY}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        model: 'meta-llama/llama-3-8b-instruct',
+                        messages: messages,
+                    }),
+                });
+                const data = await response.json();
+                const reply = data.choices[0].message.content;
+                messages.push({ role: 'assistant', content: reply });
+                if (currentChatId) {
+                    const chat = chats.find(c => c.id === currentChatId);
+                    if (chat) chat.messages = messages;
+                    saveChats();
+                }
+                refreshChat();
+            } catch (error) {
+                const reply = `Error: ${error.message}`;
+                messages.push({ role: 'assistant', content: reply });
+                refreshChat();
+            }
+        }
+
+        // Initialize
+        loadChats();
+        if (chats.length === 0) {
+            newChat();
+        } else {
+            loadChat(chats[0].id);
+        }
+
+        // Allow sending with Enter
+        document.getElementById('userInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
